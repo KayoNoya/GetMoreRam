@@ -169,13 +169,16 @@ class DataManager {
     }
 
     private static func serverDedupeKey(for url: URL) -> String {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.scheme = components?.scheme?.lowercased()
-        components?.host = components?.host?.lowercased()
-        if let path = components?.path {
-            components?.path = path.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url.absoluteString.lowercased()
         }
-        return components?.url?.absoluteString ?? url.absoluteString.lowercased()
+        let lowerScheme = components.scheme?.lowercased()
+        let lowerHost = components.host?.lowercased()
+        let normalizedPath = components.path.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        components.scheme = lowerScheme
+        components.host = lowerHost
+        components.path = normalizedPath
+        return components.url?.absoluteString ?? url.absoluteString.lowercased()
     }
 
     private static func fetchActiveServerURLs() async -> [URL] {
