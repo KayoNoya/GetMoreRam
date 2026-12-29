@@ -1,19 +1,30 @@
 name: Xcode - Build
 
-on: 
+on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs: 
+    inputs:
       release__nightly:
         description: Create a nightly release
         type: boolean
         required: false
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  probe:
+    name: Runner connectivity check
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "GitHub Actions runner acquired on $(uname -a)"
+
   build:
-    name: Build using xcodebuild command
-    runs-on: xcode-27
+    name: Test and build using xcodebuild command
+    runs-on: macos-15-intel
     env:
       scheme: GetMoreRam
       archive_path: archive
@@ -22,13 +33,19 @@ jobs:
       archive_path: ${{ env.archive_path }}
 
     steps:
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '27.2'
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Select Xcode 26.3
+        run: |
+          if [ -d "/Applications/Xcode_26.3.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          fi
+      - name: Show Xcode and Swift versions
+        run: xcodebuild -version && swift --version
+      - name: Run SideSign tests
+        run: swift test --package-path Dependencies/SideSign
       - name: Set Scheme
         id: scheme
         run: |
@@ -58,6 +75,10 @@ jobs:
           filetype_parameter: ${{ steps.filetype_parameter.outputs.filetype_parameter }}
           file_to_build: ${{ steps.file_to_build.outputs.file_to_build }}
         run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -"$filetype_parameter" "$file_to_build" -sdk iphoneos -arch arm64 -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+      - name: Verify patched SideSign is linked
+        env:
+          scheme: ${{ steps.scheme.outputs.scheme }}
+        run: grep -aq 'SignInFailover' "$archive_path.xcarchive/Products/Applications/$scheme.app/$scheme"
       - name: Tar Build Artifact
         run: tar -cvf "$archive_path.xcarchive.tar" "$archive_path.xcarchive"
       - name: Upload a Build Artifact
