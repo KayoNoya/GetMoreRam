@@ -24,7 +24,7 @@ jobs:
 
   build:
     name: Test and build using xcodebuild command
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       scheme: GetMoreRam
       archive_path: archive
