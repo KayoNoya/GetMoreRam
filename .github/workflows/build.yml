@@ -11,6 +11,19 @@ on:
         required: false
 
 jobs:
+  test:
+    name: Test SideSign sign-in failover
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run SideSign tests
+        run: swift test --package-path Dependencies/SideSign
+
   build:
     name: Build using xcodebuild command
     runs-on: xcode-27
@@ -58,6 +71,10 @@ jobs:
           filetype_parameter: ${{ steps.filetype_parameter.outputs.filetype_parameter }}
           file_to_build: ${{ steps.file_to_build.outputs.file_to_build }}
         run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -"$filetype_parameter" "$file_to_build" -sdk iphoneos -arch arm64 -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+      - name: Verify patched SideSign is linked
+        env:
+          scheme: ${{ steps.scheme.outputs.scheme }}
+        run: grep -aq 'SignInFailover' "$archive_path.xcarchive/Products/Applications/$scheme.app/$scheme"
       - name: Tar Build Artifact
         run: tar -cvf "$archive_path.xcarchive.tar" "$archive_path.xcarchive"
       - name: Upload a Build Artifact
@@ -69,7 +86,7 @@ jobs:
   package:
     name: Create fake-signed ipa
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [test, build]
     env:
       scheme: ${{ needs.build.outputs.scheme }}
       archive_path: ${{ needs.build.outputs.archive_path }}
