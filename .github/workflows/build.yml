@@ -16,9 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  probe:
+    name: Runner connectivity check
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "GitHub Actions runner acquired on $(uname -a)"
+
   build:
     name: Test and build using xcodebuild command
-    runs-on: macos-26
+    runs-on: macos-15
     env:
       scheme: GetMoreRam
       archive_path: archive
@@ -31,6 +37,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Select Xcode 26.3
+        run: |
+          if [ -d "/Applications/Xcode_26.3.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          fi
       - name: Show Xcode and Swift versions
         run: xcodebuild -version && swift --version
       - name: Run SideSign tests
